@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ener-Co — Trajets Salariés</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin=""/>
+<script>
+(function() {
+  var cdns = [
+    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js'
+  ];
+  var csss = [
+    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css'
+  ];
+  function loadCss(href) {
+    var l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = href;
+    document.head.appendChild(l);
+  }
+  function loadJs(urls, idx) {
+    if(idx >= urls.length) return;
+    var s = document.createElement('script');
+    s.src = urls[idx];
+    s.onload = function() { window._leafletLoaded = true; };
+    s.onerror = function() { loadJs(urls, idx+1); };
+    document.head.appendChild(s);
+  }
+  loadCss(csss[0]);
+  loadJs(cdns, 0);
+})();
+</script>
+<style>
+:root {
+  --bg: #0f0e0a;
+  --bg2: #1a1608;
+  --bg3: #252010;
+  --border: #3d3010;
+  --accent: #FF6600;
+  --accent2: #22A833;
+  --text: #e8eaf6;
+  --text2: #8891b0;
+  --green: #3ecf8e;
+  --red: #ff5c5c;
+  --orange: #ffb547;
+  --radius: 12px;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; }
+
+/* HEADER */
+.header {
+  background: linear-gradient(135deg, #261e00 0%, #1a1500 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top:0; z-index:100;
+  backdrop-filter: blur(10px);
+}
+.logo { display:flex; align-items:center; gap:12px; }
+.logo-icon { width:36px; height:36px; background: linear-gradient(135deg, #ffc107, #ffb300); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+.logo-text { font-size:16px; font-weight:600; letter-spacing:-0.3px; }
+.logo-sub { font-size:12px; color:var(--text2); font-weight:400; }
+.header-actions { display:flex; gap:10px; align-items:center; }
+.api-input { background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:8px; font-size:13px; font-family:var(--mono); width:300px; outline:none; transition:.2s; }
+.api-input:focus { border-color:var(--accent); }
+.api-input::placeholder { color:var(--text2); }
+
+/* TABS */
+.tabs-bar {
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  padding: 0 28px;
+  display:flex; align-items:center; gap:4px;
+}
+.tab {
+  padding: 12px 20px; cursor:pointer; font-size:13px; font-weight:500;
+  color:var(--text2); border-bottom:2px solid transparent;
+  transition:.2s; white-space:nowrap; user-select:none;
+  display:flex; align-items:center; gap:8px;
+}
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+.tab-badge { background:var(--bg3); padding:2px 7px; border-radius:10px; font-size:11px; font-family:var(--mono); }
+.tab-add { margin-left:4px; padding:8px 12px; color:var(--text2); cursor:pointer; border-radius:6px; transition:.2s; font-size:20px; line-height:1; }
+.tab-add:hover { color:var(--accent); background:var(--bg3); }
+
+/* CONTENT */
+.content { padding:24px 28px; max-width:1600px; margin:0 auto; }
+
+/* POLE HEADER */
+.pole-header {
+  display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:16px;
+  background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:20px; margin-bottom:20px; align-items:end;
+}
+.field-group { display:flex; flex-direction:column; gap:6px; }
+.field-label { font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--text2); font-weight:600; }
+.field-input {
+  background:var(--bg3); border:1px solid var(--border); color:var(--text);
+  padding:10px 14px; border-radius:8px; font-size:14px; font-family:var(--font);
+  outline:none; transition:.2s; width:100%;
+}
+.field-input:focus { border-color:var(--accent); background:#232a45; }
+.btn {
+  padding:10px 20px; border:none; border-radius:8px; cursor:pointer;
+  font-size:13px; font-weight:600; font-family:var(--font); transition:.2s;
+  display:flex; align-items:center; gap:8px; white-space:nowrap;
+}
+.btn-primary { background: linear-gradient(135deg, #ffc107, #ffb300); color:white; }
+.btn-primary:hover { opacity:.9; transform:translateY(-1px); }
+.btn-primary:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+.btn-ghost { background:transparent; color:var(--text2); border:1px solid var(--border); }
+.btn-ghost:hover { color:var(--text); border-color:var(--text2); }
+.btn-danger { background:transparent; color:var(--red); border:1px solid rgba(255,92,92,.3); }
+.btn-danger:hover { background:rgba(255,92,92,.1); }
+
+/* STATS BAR */
+.stats-bar {
+  display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap;
+}
+.stat {
+  background:var(--bg2); border:1px solid var(--border); border-radius:10px;
+  padding:12px 18px; display:flex; align-items:center; gap:10px;
+}
+.stat-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.stat-val { font-size:20px; font-weight:600; font-family:var(--mono); }
+.stat-lbl { font-size:11px; color:var(--text2); }
+
+/* TABLE */
+.table-wrap { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.table-toolbar {
+  padding:14px 20px; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.table-title { font-size:14px; font-weight:600; }
+.table-actions { display:flex; gap:8px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th {
+  background:var(--bg3); padding:10px 14px; text-align:left;
+  font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--text2);
+  font-weight:600; border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td { padding:10px 14px; border-bottom:1px solid rgba(42,48,80,.5); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:rgba(79,124,255,.04); }
+.td-edit { background:transparent; border:none; color:var(--text); font-family:var(--font); font-size:13px; width:100%; outline:none; padding:2px 0; }
+.td-edit:focus { color:var(--accent); }
+
+/* STATUS BADGES */
+.badge {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600;
+  white-space:nowrap; font-family:var(--mono);
+}
+.badge-ok { background:rgba(62,207,142,.15); color:var(--green); border:1px solid rgba(62,207,142,.25); }
+.badge-err { background:rgba(255,92,92,.12); color:var(--red); border:1px solid rgba(255,92,92,.2); }
+.badge-wait { background:rgba(255,181,71,.1); color:var(--orange); border:1px solid rgba(255,181,71,.2); }
+
+/* ALERTE CELLS */
+.alerte-cell {
+  padding:4px 10px; border-radius:6px; font-size:11px; font-weight:600;
+  font-family:var(--mono); line-height:1.4;
+}
+.alerte-grand { background:rgba(255,92,92,.15); color:#ff8080; border:1px solid rgba(255,92,92,.2); }
+.alerte-hors { background:rgba(255,181,71,.12); color:var(--orange); border:1px solid rgba(255,181,71,.2); }
+
+/* KM CELLS */
+.km-val { font-family:var(--mono); font-weight:600; color:var(--green); }
+.dur-val { font-family:var(--mono); color:var(--text2); }
+.cout-val { font-family:var(--mono); color:var(--accent); font-weight:600; }
+
+/* ROW ACTIONS */
+.row-action { background:transparent; border:none; cursor:pointer; color:var(--text2); padding:4px 6px; border-radius:4px; transition:.15s; font-size:14px; }
+.row-action:hover { color:var(--red); background:rgba(255,92,92,.1); }
+.row-action.add:hover { color:var(--green); background:rgba(62,207,142,.1); }
+
+/* MAP */
+.map-container { margin-top:20px; border-radius:var(--radius); overflow:hidden; border:1px solid var(--border); }
+#map { height:500px; }
+
+/* MODAL */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:1000;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:.2s;
+  backdrop-filter:blur(4px);
+}
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--bg2); border:1px solid var(--border); border-radius:16px;
+  padding:28px; min-width:400px; max-width:500px; width:90%;
+  transform:translateY(20px); transition:.2s;
+}
+.modal-overlay.open .modal { transform:translateY(0); }
+.modal-title { font-size:18px; font-weight:600; margin-bottom:20px; }
+.modal-fields { display:flex; flex-direction:column; gap:14px; }
+.modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+
+/* PROGRESS */
+.progress-bar { height:3px; background:var(--bg3); border-radius:2px; overflow:hidden; margin:8px 0; }
+.progress-fill { height:100%; background:linear-gradient(90deg, var(--accent), var(--accent2)); border-radius:2px; transition:.3s; }
+
+/* COVOIT */
+.covoit-badge {
+  display:inline-block; padding:2px 8px; border-radius:10px;
+  font-size:10px; font-weight:600; color:white; white-space:nowrap; max-width:180px;
+  overflow:hidden; text-overflow:ellipsis;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:var(--bg); }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+/* TOAST */
+.toast {
+  position:fixed; bottom:24px; right:24px; z-index:9999;
+  background:var(--bg2); border:1px solid var(--border); border-radius:10px;
+  padding:14px 20px; font-size:13px; box-shadow:0 8px 32px rgba(0,0,0,.4);
+  transform:translateY(20px); opacity:0; transition:.3s;
+  display:flex; align-items:center; gap:10px;
+}
+.toast.show { transform:translateY(0); opacity:1; }
+.toast.ok { border-color:rgba(62,207,142,.3); }
+.toast.err { border-color:rgba(255,92,92,.3); }
+
+.empty-row td { text-align:center; color:var(--text2); padding:40px; font-size:14px; }
+.spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.3); border-top-color:white; border-radius:50%; animation:spin .6s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.mode-select { background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:10px 14px; border-radius:8px; font-size:14px; outline:none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <img src="data:image/png;base64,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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/Z" alt="Ener-Co" style="height:38px;width:auto;object-fit:contain;">
+    <div style="margin-left:8px;">
+      <div class="logo-text" style="color:#FF6600;">Trajets Salariés</div>
+      <div class="logo-sub">Calcul domicile → chantier</div>
+    </div>
+  </div>
+  </div>
+  <div class="header-actions">
+    <input class="api-input" id="apiKey" type="password" placeholder="Clé API OpenRouteService…" oninput="saveState()">
+    <button class="btn btn-ghost" onclick="exportData()" title="Sauvegarder toutes les données dans un fichier JSON">💾 Exporter</button>
+    <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()" title="Charger un fichier de sauvegarde">📂 Importer</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(this)">
+    <button class="btn btn-ghost" onclick="toggleSettings()">⚙ Config</button>
+  </div>
+</div>
+
+<div class="tabs-bar" id="tabsBar">
+  <!-- tabs dynamiques -->
+  <div class="tab-add" onclick="addPole()" title="Ajouter un pôle">＋</div>
+</div>
+
+<div class="content" id="mainContent">
+  <!-- contenu dynamique -->
+</div>
+
+<!-- Modal ajout pôle -->
+<div class="modal-overlay" id="modalPole">
+  <div class="modal">
+    <div class="modal-title">Nouveau pôle</div>
+    <div class="modal-fields">
+      <div class="field-group">
+        <div class="field-label">Nom du pôle</div>
+        <input class="field-input" id="newPoleName" placeholder="ex: RA, NDIE, DI…">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Chantier</div>
+        <input class="field-input" id="newPoleChantier" placeholder="ex: Projet Atlantic">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Adresse chantier</div>
+        <input class="field-input" id="newPoleAdresse" placeholder="ex: 140 allée Marie Laure de Decker, 71530">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalPole')">Annuler</button>
+      <button class="btn btn-primary" onclick="confirmAddPole()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal config -->
+<div class="modal-overlay" id="modalConfig">
+  <div class="modal">
+    <div class="modal-title">⚙ Configuration</div>
+    <div class="modal-fields">
+      <div class="field-group">
+        <div class="field-label">Mode de transport</div>
+        <select class="mode-select" id="cfgMode">
+          <option value="driving-car">Voiture</option>
+          <option value="driving-hgv">Poids lourd</option>
+          <option value="cycling-regular">Vélo</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <div class="field-label">Prix carburant (€/L)</div>
+        <input class="field-input" id="cfgPrix" type="number" step="0.01" value="1.75">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Consommation (L/100km)</div>
+        <input class="field-input" id="cfgConso" type="number" step="0.1" value="7">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalConfig')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal gestion chantiers -->
+<div class="modal-overlay" id="modalChantiers">
+  <div class="modal" style="min-width:560px;max-width:700px;">
+    <div class="modal-title">🏗 Chantiers — Import / Export</div>
+    <div style="margin-bottom:16px;color:var(--text2);font-size:13px;">
+      Gérez la liste des chantiers. Format CSV : <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;">Nom chantier;Adresse complète</code>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+      <button class="btn btn-ghost" onclick="document.getElementById('importChantiersFile').click()">📥 Importer CSV chantiers</button>
+      <input type="file" id="importChantiersFile" accept=".csv" style="display:none" onchange="importChantiersCsv(this)">
+      <button class="btn btn-ghost" onclick="exportChantiersCsv()">📤 Exporter CSV chantiers</button>
+    </div>
+    <div style="max-height:320px;overflow-y:auto;" id="chantiersListModal"></div>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <input class="field-input" id="newChantierNom" placeholder="Nom chantier" style="flex:1;">
+      <input class="field-input" id="newChantierAdr" placeholder="Adresse complète" style="flex:2;">
+      <button class="btn btn-primary" onclick="ajouterChantier()">＋</button>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn btn-ghost" onclick="closeModal('modalChantiers')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal import salariés -->
+<div class="modal-overlay" id="modalImportSal">
+  <div class="modal">
+    <div class="modal-title">📥 Import salariés</div>
+    <div style="color:var(--text2);font-size:13px;margin-bottom:16px;">
+      Fichier Excel (.xlsx) ou CSV avec les colonnes :<br>
+      <code style="background:var(--bg3);padding:4px 8px;border-radius:4px;display:inline-block;margin-top:8px;">Prénom ; Nom ; Adresse (Ville, CP, Pays)</code>
+      <br><br>
+      La 1ère ligne peut être un en-tête (elle sera ignorée si elle ne contient pas d'adresse).
+    </div>
+    <div id="importPreview" style="max-height:240px;overflow-y:auto;background:var(--bg3);border-radius:8px;padding:12px;font-size:12px;font-family:var(--mono);color:var(--text2);margin-bottom:16px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalImportSal')">Annuler</button>
+      <button class="btn btn-primary" id="btnConfirmImport" onclick="confirmerImportSalaries()" disabled>Importer</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// CLÉ API PAR DÉFAUT — remplacer ici pour chaque pôle
+const DEFAULT_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjhjNjQ1NDA5ZTFhMTRiMzliNjA5NTIwNjhhZjNjZGM0IiwiaCI6Im11cm11cjY0In0=';
+const POLE_NOM = 'Ener-Co';
+const POLE_COLOR = '#FF6600';
+
+
+// ============================================================
+let poles = [];
+let currentPole = 0;
+let mapInstance = null;
+
+const ORS_BASE = 'https://api.openrouteservice.org';
+
+// Barème petit déplacement
+const BAREME = [
+  [5,10,3.00,3.65],[10,20,6.10,5.35],[20,30,9.10,6.90],
+  [30,40,12.10,8.35],[40,50,15.20,10.03],[50,60,18.20,11.50],
+  [60,70,21.20,13.03],[70,80,24.20,14.51],[80,90,27.30,16.17],
+  [90,100,30.30,17.63],[100,110,33.30,19.18],[110,120,36.40,20.84],
+  [120,130,39.40,22.30],[130,140,42.40,23.79],[140,150,45.50,25.51],
+  [150,160,48.50,26.97],[160,170,51.50,28.46],[170,180,54.50,29.92]
+];
+
+function getBareme(distAR) {
+  for(let b of BAREME) {
+    if(distAR >= b[0] && distAR < b[1]) return {depl:b[2], deps:b[3], min:b[0], max:b[1]};
+  }
+  return null;
+}
+
+function getCouleurTranche(distAR) {
+  let idx = distAR < 10 ? 0 : Math.min(17, Math.floor((distAR - 5) / 10));
+  let t = idx / 17;
+  let r = Math.round(210 - t*(210-13));
+  let g = Math.round(235 - t*(235-71));
+  let b = Math.round(255 - t*(255-161));
+  let bg = `rgb(${r},${g},${b})`;
+  let color = idx >= 9 ? '#fff' : '#0d47a1';
+  return {bg, color};
+}
+
+function alerteTexte(distKm) {
+  let distAR = distKm * 2;
+  if(distKm < 5) return {text:'< 5 km — hors barème', type:'hors'};
+  let b = getBareme(distAR);
+  if(b) {
+    let dep = document.getElementById('cfgPrix')?.value || 1.75;
+    let conso = document.getElementById('cfgConso')?.value || 7;
+    return {
+      text:`Petit dep. ${b.min}–${b.max} km AR | DEPL: ${b.depl.toFixed(2)}€ | DEPS: ${b.deps.toFixed(2)}€`,
+      type:'petit', distAR
+    };
+  }
+  return {text:`Grand déplacement (${Math.round(distKm)} km)`, type:'grand'};
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  renderTabs();
+  if(poles.length === 0) {
+    document.getElementById('mainContent').innerHTML = `
+      <div style="text-align:center;padding:80px 20px;color:var(--text2);">
+        <div style="font-size:48px;margin-bottom:16px;">🏗</div>
+        <div style="font-size:20px;font-weight:600;color:var(--text);margin-bottom:8px;">Aucun pôle</div>
+        <div style="margin-bottom:24px;">Créez votre premier pôle pour commencer</div>
+        <button class="btn btn-primary" onclick="addPole()">＋ Créer un pôle</button>
+      </div>`;
+    return;
+  }
+  renderPole(poles[currentPole]);
+}
+
+function renderTabs() {
+  const bar = document.getElementById('tabsBar');
+  let html = '';
+  poles.forEach((p,i) => {
+    let done = p.salaries.filter(s=>s.status==='OK').length;
+    html += `<div class="tab ${i===currentPole?'active':''}" onclick="switchPole(${i})">
+      ${p.name}
+      <span class="tab-badge">${done}/${p.salaries.length}</span>
+      ${poles.length>1?`<span onclick="deletePole(${i},event)" style="margin-left:4px;opacity:.4;font-size:12px;cursor:pointer;" title="Supprimer">✕</span>`:''}
+    </div>`;
+  });
+  html += `<div class="tab-add" onclick="addPole()" title="Ajouter un pôle">＋</div>`;
+  bar.innerHTML = html;
+}
+
+function renderPole(pole) {
+  let done = pole.salaries.filter(s=>s.status==='OK').length;
+  let errs = pole.salaries.filter(s=>s.status==='ERR').length;
+  let totalKm = pole.salaries.filter(s=>s.km).reduce((a,s)=>a+s.km,0);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="pole-header">
+      <div class="field-group">
+        <div class="field-label">Chantier</div>
+        ${chantiers.length > 0 ? `
+        <select class="mode-select" style="width:100%;" onchange="selectionnerChantier(this.value)">
+          <option value="">— Choisir un chantier —</option>
+          ${chantiers.map((c,i) => '<option value="'+i+'" '+(pole.chantier===c.nom?'selected':'')+'>'+c.nom+'</option>').join('')}
+          <option value="__manuel__">✎ Saisie manuelle…</option>
+        </select>
+        ` : `<input class="field-input" value="${pole.chantier}" oninput="poles[currentPole].chantier=this.value;saveState();" placeholder="Importez des chantiers via 🏗 pour avoir une liste">`}
+      </div>
+      <div class="field-group">
+        <div class="field-label">Adresse chantier</div>
+        <input class="field-input" id="poleAdresse" value="${pole.chantierAdresse||''}" oninput="poles[currentPole].chantierAdresse=this.value;saveState();" placeholder="Adresse complète">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Mode transport</div>
+        <select class="mode-select" onchange="poles[currentPole].mode=this.value;saveState();">
+          <option value="driving-car" ${(pole.mode||'driving-car')==='driving-car'?'selected':''}>Voiture</option>
+          <option value="driving-hgv" ${pole.mode==='driving-hgv'?'selected':''}>Poids lourd</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="calculerNouveaux()" id="btnCalc">
+          <span id="btnCalcIcon">▶</span> Calculer
+        </button>
+        <button class="btn btn-ghost" onclick="afficherCarte()">🗺 Carte</button>
+        <button class="btn btn-danger" onclick="effacer()">✕ Effacer</button>
+      </div>
+    </div>
+
+    <div id="progressBar" style="display:none;padding:0 0 8px 0;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:4px;">
+        <span>⏳ Calcul en cours…</span>
+        <span id="progressLabel">0 / 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%;transition:width 0.3s;"></div></div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat"><div class="stat-dot" style="background:var(--text2)"></div><div><div class="stat-val">${pole.salaries.length}</div><div class="stat-lbl">Salariés</div></div></div>
+      <div class="stat"><div class="stat-dot" style="background:var(--green)"></div><div><div class="stat-val">${done}</div><div class="stat-lbl">Calculés</div></div></div>
+      ${errs?`<div class="stat"><div class="stat-dot" style="background:var(--red)"></div><div><div class="stat-val">${errs}</div><div class="stat-lbl">Erreurs</div></div></div>`:''}
+      ${totalKm?`<div class="stat"><div class="stat-dot" style="background:var(--accent)"></div><div><div class="stat-val">${Math.round(totalKm/done||1)}</div><div class="stat-lbl">km moy.</div></div></div>`:''}
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-title">Salariés — ${pole.name}</div>
+        <div class="table-actions">
+          <button class="btn btn-ghost" onclick="document.getElementById('importXls').click()" style="font-size:13px;" title="Importer Excel/CSV Prénom|Nom|Adresse">📥 Import Excel</button>
+          <input type="file" id="importXls" accept=".csv,.xlsx,.xls" style="display:none" onchange="importSalaries(this)">
+          <button class="btn btn-ghost" onclick="exportSalariesCsv()" style="font-size:13px;" title="Exporter la liste en CSV">📤 Export CSV</button>
+          <button class="btn btn-ghost" onclick="gererChantiers()" style="font-size:13px;" title="Gérer les chantiers">🏗 Chantiers</button>
+          <button class="btn btn-ghost" onclick="addSalarie()" style="font-size:13px;">＋ Ajouter</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Prénom</th><th>Nom</th><th>Adresse domicile</th>
+            <th>Dist. km</th><th>Durée</th><th>Statut</th><th>Coût carb.</th>
+            <th>Alerte / Barème</th><th>Covoiturage</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="salariesBody">
+          ${renderSalaries(pole)}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="map-container" id="mapContainer" style="display:none;">
+      <div id="map"></div>
+    </div>
+  `;
+}
+
+function renderSalaries(pole) {
+  if(pole.salaries.length === 0) {
+    return `<tr class="empty-row"><td colspan="11">Aucun salarié — cliquez sur "＋ Ajouter"</td></tr>`;
+  }
+  return pole.salaries.map((s,i) => {
+    let alerte = s.km ? alerteTexte(s.km) : null;
+    let cout = s.km ? ((s.km/100) * (parseFloat(document.getElementById('cfgConso')?.value)||7) * (parseFloat(document.getElementById('cfgPrix')?.value)||1.75)).toFixed(2) : null;
+
+    let alerteHtml = '';
+    if(alerte) {
+      if(alerte.type === 'grand') {
+        alerteHtml = `<span class="alerte-cell alerte-grand">${alerte.text}</span>`;
+      } else if(alerte.type === 'hors') {
+        alerteHtml = `<span class="alerte-cell alerte-hors">${alerte.text}</span>`;
+      } else {
+        let c = getCouleurTranche(alerte.distAR);
+        alerteHtml = `<span class="alerte-cell" style="background:${c.bg};color:${c.color};border:none;">${alerte.text}</span>`;
+      }
+    }
+
+    let covoitHtml = '';
+    if(s.covoit && s.covoit !== 'Seul') {
+      let colors = ['#e67e22','#27ae60','#8e44ad','#c0392b','#16a085','#d35400','#2980b9'];
+      let gNum = parseInt(s.covoit.match(/\d+/)?.[0]||1);
+      let col = colors[(gNum-1)%colors.length];
+      covoitHtml = `<span class="covoit-badge" style="background:${col}" title="${s.covoit}">${s.covoit.substring(0,25)}…</span>`;
+    } else if(s.covoit === 'Seul') {
+      covoitHtml = `<span style="color:var(--text2);font-size:11px;">Seul</span>`;
+    }
+
+    let statusBadge = '';
+    if(s.status === 'OK') statusBadge = `<span class="badge badge-ok">✓ OK</span>`;
+    else if(s.status === 'ERR') statusBadge = `<span class="badge badge-err" title="${s.errMsg||''}">✕ Erreur</span>`;
+    else if(s.status === 'CALC') statusBadge = `<span class="badge badge-wait"><span class="spinner"></span></span>`;
+    else statusBadge = `<span class="badge badge-wait">–</span>`;
+
+    return `<tr id="row-${i}">
+      <td style="color:var(--text2);font-size:11px;font-family:var(--mono);">${i+1}</td>
+      <td><input class="td-edit" value="${s.prenom}" onchange="updateSal(${i},'prenom',this.value)" placeholder="Prénom"></td>
+      <td><input class="td-edit" value="${s.nom}" onchange="updateSal(${i},'nom',this.value)" placeholder="Nom" style="font-weight:600;"></td>
+      <td><input class="td-edit" value="${s.adresse}" onchange="updateSal(${i},'adresse',this.value)" placeholder="Adresse complète" style="min-width:200px;"></td>
+      <td class="km-val">${s.km ? s.km.toFixed(1) : '—'}</td>
+      <td class="dur-val">${s.hhmm || '—'}</td>
+      <td>${statusBadge}</td>
+      <td class="cout-val">${cout ? cout+'€' : '—'}</td>
+      <td>${alerteHtml}</td>
+      <td>${covoitHtml}</td>
+      <td>
+        <button class="row-action" onclick="deleteSalarie(${i})" title="Supprimer">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function updateSal(i, field, val) {
+  poles[currentPole].salaries[i][field] = val;
+  if(field === 'adresse') { // reset résultat si adresse changée
+    poles[currentPole].salaries[i].status = null;
+    poles[currentPole].salaries[i].km = null;
+  }
+  saveState();
+}
+
+function addSalarie() {
+  poles[currentPole].salaries.push({prenom:'',nom:'',adresse:'',status:null,km:null,min:null,hhmm:null,geo:null,covoit:null});
+  saveState();
+  render();
+  setTimeout(()=>{
+    let inputs = document.querySelectorAll('.td-edit');
+    let last = inputs[inputs.length-3];
+    if(last) last.focus();
+  },100);
+}
+
+function deleteSalarie(i) {
+  poles[currentPole].salaries.splice(i,1);
+  saveState(); render();
+}
+
+function effacer() {
+  if(!confirm('Effacer tous les résultats ?')) return;
+  poles[currentPole].salaries.forEach(s => {
+    s.status=null; s.km=null; s.min=null; s.hhmm=null; s.geo=null; s.covoit=null; s.errMsg=null;
+  });
+  saveState(); render();
+}
+
+// ============================================================
+// API ORS
+// ============================================================
+function getApiKey() {
+  return document.getElementById('apiKey').value.trim();
+}
+
+async function geocode(adresse) {
+  let key = getApiKey();
+  let url = `${ORS_BASE}/geocode/search?text=${encodeURIComponent(adresse)}&size=1`;
+  let r = await fetch(url, {headers:{'Authorization':'Bearer '+key,'Accept':'application/json'}});
+  if(!r.ok) throw new Error('Geocodage HTTP '+r.status);
+  let d = await r.json();
+  if(!d.features?.length) throw new Error('Adresse introuvable');
+  let [lng,lat] = d.features[0].geometry.coordinates;
+  return {lng,lat};
+}
+
+async function calcRoute(orig, dest, mode) {
+  let key = getApiKey();
+  let body = JSON.stringify({coordinates:[[orig.lng,orig.lat],[dest.lng,dest.lat]]});
+  let r = await fetch(`${ORS_BASE}/v2/directions/${mode}`, {
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Accept':'application/json'},
+    body
+  });
+  if(!r.ok) throw new Error('Route HTTP '+r.status);
+  let d = await r.json();
+  let summary = d.routes[0].summary;
+  return {distKm: summary.distance/1000, dureeMin: summary.duration/60};
+}
+
+async function calcGeo(orig, dest, mode) {
+  try {
+    let key = getApiKey();
+    let body = JSON.stringify({coordinates:[[orig.lng,orig.lat],[dest.lng,dest.lat]]});
+    let r = await fetch(`${ORS_BASE}/v2/directions/${mode}/geojson`, {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+      body
+    });
+    if(!r.ok) return null;
+    let d = await r.json();
+    return d.features[0]?.geometry || null;
+  } catch(e) { return null; }
+}
+
+async function calculerNouveaux() {
+  if(!getApiKey()) { toast('Entrez votre clé API ORS', 'err'); return; }
+  let pole = poles[currentPole];
+  // Lire la valeur du champ directement au cas où oninput n'a pas encore mis à jour l'objet
+  let adresseInput = document.getElementById('poleAdresse');
+  if(adresseInput) poles[currentPole].chantierAdresse = adresseInput.value.trim();
+  if(!pole.chantierAdresse) { toast('Entrez l\'adresse du chantier', 'err'); return; }
+
+  let btn = document.getElementById('btnCalc');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Calcul…';
+
+  try {
+    let dest = await geocode(pole.chantierAdresse);
+    pole.destCoords = dest;
+    let mode = pole.mode || 'driving-car';
+    let traites = 0, errs = 0;
+
+    for(let i=0; i<pole.salaries.length; i++) {
+      let s = pole.salaries[i];
+      if(!s.prenom && !s.nom) continue;
+      if(s.status === 'OK' && s.km) continue; // déjà calculé
+      if(!s.adresse) { s.status='ERR'; s.errMsg='Adresse manquante'; errs++; continue; }
+
+      s.status = 'CALC';
+      updateRowStatus(i, s);
+
+      try {
+        let orig = await geocode(s.adresse);
+        s.coords = orig;
+        let route = await calcRoute(orig, dest, mode);
+        s.km = route.distKm;
+        s.min = route.dureeMin;
+        let h = Math.floor(route.dureeMin/60);
+        let m = Math.round(route.dureeMin%60);
+        s.hhmm = `${h}h${String(m).padStart(2,'0')}`;
+        s.status = 'OK';
+
+        // Paris IDF detection
+        let cpMatch = s.adresse.match(/\b(7[5-9]\d{3}|9[0-5]\d{3})\b/);
+        if(cpMatch) {
+          let dep = cpMatch[1].substring(0,2);
+          if(['75','92','93','94'].includes(dep)) s.paris = true;
+        }
+
+        // Géométrie (best effort)
+        s.geo = await calcGeo(orig, dest, mode);
+        traites++;
+      } catch(e) {
+        s.status = 'ERR'; s.errMsg = e.message; errs++;
+      }
+
+      updateRowStatus(i, s);
+      // Barre de progression
+      let total = pole.salaries.filter(s=>s.prenom||s.nom).length;
+      let done = traites + errs;
+      let pct = Math.round(done / total * 100);
+      let bar = document.getElementById('progressBar');
+      let barFill = document.getElementById('progressFill');
+      let barLabel = document.getElementById('progressLabel');
+      if(bar) bar.style.display = 'block';
+      if(barFill) barFill.style.width = pct + '%';
+      if(barLabel) barLabel.textContent = done + ' / ' + total + ' salariés (' + pct + '%)';
+    }
+
+    // Masquer barre à la fin
+    let barEnd = document.getElementById('progressBar');
+    if(barEnd) setTimeout(()=>barEnd.style.display='none', 2000);
+
+    // Covoiturage
+    calcCovoiturage(pole);
+    saveState();
+    render();
+    toast(`✓ ${traites} calculés${errs?' · '+errs+' erreurs':''}`, traites?'ok':'err');
+  } catch(e) {
+    toast('Erreur : '+e.message, 'err');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>▶</span> Calculer';
+}
+
+function updateRowStatus(i, s) {
+  let row = document.getElementById('row-'+i);
+  if(!row) return;
+  let cells = row.querySelectorAll('td');
+  if(s.status === 'CALC') {
+    cells[6].innerHTML = `<span class="badge badge-wait"><span class="spinner"></span></span>`;
+  }
+}
+
+function calcCovoiturage(pole) {
+  let ok = pole.salaries.filter(s=>s.status==='OK'&&s.coords);
+  ok.forEach(s=>s._group=0);
+  let gNum = 1;
+  for(let i=0;i<ok.length;i++) {
+    if(ok[i]._group) continue;
+    ok[i]._group = gNum;
+    for(let j=i+1;j<ok.length;j++) {
+      if(ok[j]._group) continue;
+      if(distVol(ok[i].coords,ok[j].coords) <= 10) ok[j]._group = gNum;
+    }
+    gNum++;
+  }
+  ok.forEach(s => {
+    let membres = ok.filter(x=>x._group===s._group);
+    if(membres.length > 1) {
+      s.covoit = `Groupe ${s._group} (${membres.length} pers.) : ${membres.map(x=>x.prenom+' '+x.nom).join(', ')}`;
+    } else {
+      s.covoit = 'Seul';
+    }
+  });
+}
+
+function distVol(a, b) {
+  const R=6371, PI=Math.PI;
+  let dLat=(b.lat-a.lat)*PI/180, dLng=(b.lng-a.lng)*PI/180;
+  let x=Math.sin(dLat/2)**2+Math.cos(a.lat*PI/180)*Math.cos(b.lat*PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+// ============================================================
+// CARTE
+// ============================================================
+function afficherCarte() {
+  if(typeof L === 'undefined') {
+    toast('Carte en cours de chargement, réessayez dans 2 secondes…', 'err');
+    setTimeout(afficherCarte, 2000);
+    return;
+  }
+  let pole = poles[currentPole];
+  let container = document.getElementById('mapContainer');
+  if(!container) return;
+  container.style.display = 'block';
+  container.scrollIntoView({behavior:'smooth'});
+
+  setTimeout(()=>{
+    if(mapInstance) { mapInstance.remove(); mapInstance=null; }
+    mapInstance = L.map('map');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:18}).addTo(mapInstance);
+
+    let bounds = L.latLngBounds();
+    let iconChantier = L.divIcon({className:'',html:'<div style="width:22px;height:22px;border-radius:50%;background:#ff5c5c;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div>',iconAnchor:[11,11]});
+
+    if(pole.destCoords) {
+      L.marker([pole.destCoords.lat,pole.destCoords.lng],{icon:iconChantier})
+        .addTo(mapInstance)
+        .bindPopup(`<b>${pole.chantier}</b><br><small>${pole.chantierAdresse}</small>`);
+      bounds.extend([pole.destCoords.lat,pole.destCoords.lng]);
+    }
+
+    let colors = ['#4f7cff','#e67e22','#27ae60','#8e44ad','#ff5c5c','#16a085','#f39c12'];
+    pole.salaries.filter(s=>s.status==='OK'&&s.coords).forEach(s => {
+      let gNum = s._group || 1;
+      let col = s.covoit&&s.covoit!=='Seul' ? colors[(gNum-1)%colors.length] : '#4f7cff';
+      let icon = L.divIcon({className:'',html:`<div style="width:12px;height:12px;border-radius:50%;background:${col};border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,.4)"></div>`,iconAnchor:[6,6]});
+      let alerte = alerteTexte(s.km);
+      let popup = `<b>${s.prenom} ${s.nom}</b><br><small>${s.adresse}</small><br><span style="color:#4f7cff;font-weight:bold">${s.km.toFixed(1)} km · ${s.hhmm}</span>`;
+      if(alerte.type==='grand') popup += `<br><span style="color:#ff5c5c;font-size:11px">Grand déplacement</span>`;
+      L.marker([s.coords.lat,s.coords.lng],{icon}).addTo(mapInstance).bindPopup(popup);
+      if(s.geo && s.geo.coordinates) {
+        let coords = s.geo.coordinates.map(c=>[c[1],c[0]]);
+        L.polyline(coords,{color:col,weight:3,opacity:.75}).addTo(mapInstance);
+      } else if(pole.destCoords) {
+        L.polyline([[s.coords.lat,s.coords.lng],[pole.destCoords.lat,pole.destCoords.lng]],{color:col,weight:2,opacity:.4,dashArray:'6,4'}).addTo(mapInstance);
+      }
+      bounds.extend([s.coords.lat,s.coords.lng]);
+    });
+
+    if(bounds.isValid()) mapInstance.fitBounds(bounds,{padding:[40,40]});
+  },200);
+}
+
+// ============================================================
+// GESTION PÔLES
+// ============================================================
+function addPole() {
+  document.getElementById('newPoleName').value='';
+  document.getElementById('newPoleChantier').value='';
+  document.getElementById('newPoleAdresse').value='';
+  openModal('modalPole');
+}
+
+function confirmAddPole() {
+  let name = document.getElementById('newPoleName').value.trim();
+  let chantier = document.getElementById('newPoleChantier').value.trim();
+  let adresse = document.getElementById('newPoleAdresse').value.trim();
+  if(!name) { document.getElementById('newPoleName').focus(); return; }
+  poles.push({name, chantier, chantierAdresse:adresse, mode:'driving-car', salaries:[], destCoords:null});
+  currentPole = poles.length-1;
+  closeModal('modalPole');
+  saveState(); render();
+}
+
+function switchPole(i) {
+  currentPole = i;
+  if(mapInstance) { mapInstance.remove(); mapInstance=null; }
+  render();
+}
+
+function deletePole(i, e) {
+  e.stopPropagation();
+  if(!confirm(`Supprimer le pôle "${poles[i].name}" ?`)) return;
+  poles.splice(i,1);
+  if(currentPole >= poles.length) currentPole = Math.max(0,poles.length-1);
+  saveState(); render();
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+function exportData() {
+  let data = JSON.stringify({poles, currentPole}, null, 2);
+  let blob = new Blob([data], {type:'application/json'});
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  let date = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `trajets_${date}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('✓ Données exportées', 'ok');
+}
+
+function importData(input) {
+  let file = input.files[0];
+  if(!file) return;
+  let reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      let d = JSON.parse(e.target.result);
+      if(!d.poles) throw new Error('Format invalide');
+      if(!confirm(`Importer ${d.poles.length} pôle(s) ? Les données actuelles seront remplacées.`)) return;
+      poles = d.poles;
+      currentPole = d.currentPole || 0;
+      saveState(); render();
+      toast('✓ Données importées', 'ok');
+    } catch(err) {
+      toast('Fichier invalide : ' + err.message, 'err');
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+
+// ============================================================
+// CHANTIERS
+// ============================================================
+let chantiers = []; // [{nom, adresse}]
+
+function gererChantiers() {
+  renderChantiersModal();
+  openModal('modalChantiers');
+}
+
+function renderChantiersModal() {
+  let html = '';
+  if(chantiers.length === 0) {
+    html = '<div style="color:var(--text2);text-align:center;padding:20px;">Aucun chantier — importez un CSV ou ajoutez manuellement</div>';
+  } else {
+    html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
+    html += '<tr style="color:var(--text2);font-size:11px;"><th style="padding:6px;text-align:left;">Nom</th><th style="padding:6px;text-align:left;">Adresse</th><th></th></tr>';
+    chantiers.forEach((c,i) => {
+      html += `<tr style="border-top:1px solid var(--border);">
+        <td style="padding:7px 6px;"><input class="td-edit" value="${c.nom}" onchange="chantiers[${i}].nom=this.value;saveChantiers();" style="width:140px;"></td>
+        <td style="padding:7px 6px;"><input class="td-edit" value="${c.adresse}" onchange="chantiers[${i}].adresse=this.value;saveChantiers();" style="width:280px;"></td>
+        <td style="padding:7px 6px;"><button class="row-action" onclick="supprimerChantier(${i})">🗑</button></td>
+      </tr>`;
+    });
+    html += '</table>';
+  }
+  document.getElementById('chantiersListModal').innerHTML = html;
+}
+
+function ajouterChantier() {
+  let nom = document.getElementById('newChantierNom').value.trim();
+  let adr = document.getElementById('newChantierAdr').value.trim();
+  if(!nom || !adr) return;
+  chantiers.push({nom, adresse:adr});
+  document.getElementById('newChantierNom').value = '';
+  document.getElementById('newChantierAdr').value = '';
+  saveChantiers();
+  renderChantiersModal();
+  toast('✓ Chantier ajouté', 'ok');
+}
+
+function supprimerChantier(i) {
+  chantiers.splice(i,1);
+  saveChantiers();
+  renderChantiersModal();
+}
+
+function saveChantiers() {
+  try { localStorage.setItem('trajets_chantiers', JSON.stringify(chantiers)); } catch(e){}
+}
+
+function loadChantiers() {
+  try {
+    let d = localStorage.getItem('trajets_chantiers');
+    if(d) chantiers = JSON.parse(d);
+  } catch(e){}
+}
+
+function exportChantiersCsv() {
+  if(!chantiers.length) { toast('Aucun chantier à exporter', 'err'); return; }
+  let csv = 'Nom chantier;Adresse\n';
+  chantiers.forEach(c => { csv += `"${c.nom}";"${c.adresse}"\n`; });
+  let blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  a.href = url; a.download = 'chantiers.csv';
+  a.click(); URL.revokeObjectURL(url);
+  toast('✓ Chantiers exportés', 'ok');
+}
+
+function stripBom(str) { return str.charCodeAt(0) === 0xFEFF ? str.slice(1) : str; }
+
+function importChantiersCsv(input) {
+  let file = input.files[0];
+  if(!file) return;
+  let reader = new FileReader();
+  reader.onload = function(e) {
+    let lines = stripBom(e.target.result).split('\n').filter(l=>l.trim());
+    let imported = [];
+    lines.forEach((line, i) => {
+      let parts = line.split(';').map(p=>p.trim().replace(/^"|"$/g,''));
+      if(parts.length >= 2 && parts[0] && parts[1]) {
+        // Ignorer header
+        if(i===0 && (parts[0].toLowerCase().includes('nom') || parts[0].toLowerCase().includes('chantier'))) return;
+        imported.push({nom:parts[0], adresse:parts[1]});
+      }
+    });
+    if(!imported.length) { toast('Aucune donnée valide trouvée', 'err'); return; }
+    if(chantiers.length) {
+      let ajouter = confirm('Ajouter ' + imported.length + ' chantier(s) aux ' + chantiers.length + ' existants ?\nOK = Ajouter | Annuler = Remplacer tout');
+      chantiers = ajouter ? [...chantiers, ...imported] : imported;
+    } else {
+      chantiers = imported;
+    }
+    saveChantiers();
+    renderChantiersModal();
+    toast(`✓ ${imported.length} chantier(s) importés`, 'ok');
+  };
+  reader.readAsText(file, 'UTF-8');
+  input.value = '';
+}
+
+// ============================================================
+// IMPORT SALARIÉS (CSV / XLSX)
+// ============================================================
+let pendingImportSalaries = [];
+
+function importSalaries(input) {
+  let file = input.files[0];
+  if(!file) return;
+  let ext = file.name.split('.').pop().toLowerCase();
+
+  if(ext === 'csv') {
+    let reader = new FileReader();
+    reader.onload = function(e) {
+      parseCsvSalaries(e.target.result);
+    };
+    reader.readAsText(file, 'UTF-8');
+  } else if(ext === 'xlsx' || ext === 'xls') {
+    // Utiliser SheetJS via CDN
+    if(typeof XLSX === 'undefined') {
+      let script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      script.onload = () => parseXlsxSalaries(file);
+      document.head.appendChild(script);
+    } else {
+      parseXlsxSalaries(file);
+    }
+  }
+  input.value = '';
+}
+
+function parseXlsxSalaries(file) {
+  let reader = new FileReader();
+  reader.onload = function(e) {
+    let data = new Uint8Array(e.target.result);
+    let wb = XLSX.read(data, {type:'array'});
+    let ws = wb.Sheets[wb.SheetNames[0]];
+    // Utiliser sheet_to_json pour éviter les problèmes de concaténation de colonnes
+    let rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+    let parsed = [];
+    rows.forEach((row, i) => {
+      if(!row || row.length < 2) return;
+      let prenom = String(row[0]||'').trim();
+      let nom = String(row[1]||'').trim();
+      let adresse = String(row[2]||'').trim();
+      if(!prenom || !nom) return;
+      // Ignorer ligne header
+      if(i===0 && (prenom.toLowerCase().includes('prenom') || prenom.toLowerCase().includes('prénom'))) return;
+      parsed.push({prenom, nom, adresse});
+    });
+    if(!parsed.length) { toast('Aucune donnée valide trouvée', 'err'); return; }
+    pendingImportSalaries = parsed;
+    let preview = parsed.slice(0,10).map(s =>
+      '<div style="padding:3px 0;border-bottom:1px solid var(--border);">'+s.prenom+' '+s.nom+' — <span style="color:var(--text2)">'+s.adresse+'</span></div>'
+    ).join('');
+    if(parsed.length > 10) preview += '<div style="color:var(--text2);margin-top:6px;">... et '+(parsed.length-10)+' autres</div>';
+    document.getElementById('importPreview').innerHTML = '<div style="color:var(--green);margin-bottom:8px;font-weight:600;">'+parsed.length+' salarié(s) trouvé(s)</div>' + preview;
+    document.getElementById('btnConfirmImport').disabled = false;
+    openModal('modalImportSal');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseCsvSalaries(text) {
+  let lines = text.split('\n').filter(l=>l.trim());
+  let parsed = [];
+  lines.forEach((line, i) => {
+    // Support séparateurs ; et ,
+    let sep = line.includes(';') ? ';' : ',';
+    let parts = line.split(sep).map(p=>p.trim().replace(/^"|"$/g,''));
+    if(parts.length < 3) return;
+    let [prenom, nom, adresse] = parts;
+    if(!prenom || !nom) return;
+    // Ignorer ligne header
+    if(i===0 && (prenom.toLowerCase().includes('prenom') || prenom.toLowerCase().includes('prénom') || prenom.toLowerCase() === 'firstname')) return;
+    parsed.push({prenom, nom, adresse: adresse || ''});
+  });
+
+  if(!parsed.length) { toast('Aucune donnée valide — vérifiez le format', 'err'); return; }
+
+  pendingImportSalaries = parsed;
+  let preview = parsed.slice(0,10).map(s =>
+    `<div style="padding:3px 0;border-bottom:1px solid var(--border);">${s.prenom} ${s.nom} — <span style="color:var(--text2)">${s.adresse}</span></div>`
+  ).join('');
+  if(parsed.length > 10) preview += `<div style="color:var(--text2);margin-top:6px;">... et ${parsed.length-10} autres</div>`;
+
+  document.getElementById('importPreview').innerHTML = `
+    <div style="color:var(--green);margin-bottom:8px;font-weight:600;">${parsed.length} salarié(s) trouvé(s)</div>
+    ${preview}
+  `;
+  document.getElementById('btnConfirmImport').disabled = false;
+  openModal('modalImportSal');
+}
+
+function confirmerImportSalaries() {
+  if(!pendingImportSalaries.length) return;
+  let pole = poles[currentPole];
+  let mode = 'remplacer';
+  if(pole.salaries.length > 0) {
+    let choix = confirm(`Le pôle contient déjà ${pole.salaries.length} salarié(s).\nOK = Ajouter aux existants\nAnnuler = Remplacer tout`);
+    mode = choix ? 'ajouter' : 'remplacer';
+  }
+  let news = pendingImportSalaries.map(s => ({
+    prenom: s.prenom, nom: s.nom, adresse: s.adresse,
+    status: null, km: null, min: null, hhmm: null, geo: null, covoit: null
+  }));
+  if(mode === 'remplacer') {
+    pole.salaries = news;
+  } else {
+    pole.salaries = [...pole.salaries, ...news];
+  }
+  pendingImportSalaries = [];
+  closeModal('modalImportSal');
+  saveState(); render();
+  toast(`✓ ${news.length} salarié(s) importés`, 'ok');
+}
+
+function exportSalariesCsv() {
+  let pole = poles[currentPole];
+  if(!pole.salaries.length) { toast('Aucun salarié à exporter', 'err'); return; }
+  let csv = 'Prénom;Nom;Adresse;Distance km;Durée;Coût carburant;Alerte\n';
+  pole.salaries.forEach(s => {
+    let alerte = s.km ? alerteTexte(s.km).text : '';
+    let cout = s.km ? ((s.km/100)*7*1.75).toFixed(2)+'€' : '';
+    csv += `"${s.prenom}";"${s.nom}";"${s.adresse}";"${s.km||''}";"${s.hhmm||''}";"${cout}";"${alerte}"\n`;
+  });
+  let blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  let date = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `salaries_${poles[currentPole].name}_${date}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('✓ Salariés exportés', 'ok');
+}
+
+
+function selectionnerChantier(val) {
+  let pole = poles[currentPole];
+  if(!val || val === '__manuel__') {
+    pole.chantier = '';
+    pole.chantierAdresse = '';
+    saveState(); render();
+    return;
+  }
+  let idx = parseInt(val);
+  if(isNaN(idx) || !chantiers[idx]) return;
+  let c = chantiers[idx];
+  pole.chantier = c.nom;
+  pole.chantierAdresse = c.adresse;
+  pole.destCoords = null;
+  saveState(); render();
+  toast('✓ Chantier : ' + c.nom, 'ok');
+}
+
+function toggleSettings() { openModal('modalConfig'); }
+
+// ============================================================
+// UTILS
+// ============================================================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if(e.target===el) el.classList.remove('open'); });
+});
+
+function toast(msg, type='ok') {
+  let t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast '+type+' show';
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+function saveState() {
+  try {
+    let apiKey = document.getElementById('apiKey')?.value || '';
+    localStorage.setItem('trajets_app', JSON.stringify({poles, currentPole, apiKey}));
+  } catch(e){}
+}
+
+function loadState() {
+  try {
+    let d = localStorage.getItem('trajets_app');
+    if(d) {
+      let s = JSON.parse(d);
+      poles = s.poles || [];
+      currentPole = s.currentPole || 0;
+      // Clé : priorité à la sauvegarde, sinon clé par défaut
+      let key = s.apiKey || DEFAULT_API_KEY;
+      if(key) setTimeout(()=>{ let el=document.getElementById('apiKey'); if(el) el.value=key; }, 50);
+    } else if(DEFAULT_API_KEY) {
+      setTimeout(()=>{ let el=document.getElementById('apiKey'); if(el) el.value=DEFAULT_API_KEY; }, 50);
+    }
+  } catch(e){}
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadState();
+loadChantiers();
+if(poles.length===0) {
+  poles.push({name:'Pôle 1', chantier:'', chantierAdresse:'', mode:'driving-car', salaries:[], destCoords:null});
+}
+render();
+</script>
+</body>
+</html>
